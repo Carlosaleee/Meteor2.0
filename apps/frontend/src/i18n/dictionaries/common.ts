@@ -81,6 +81,9 @@ export const common: Dict = {
     // Ações globais
     'scroll.top': 'Voltar ao topo',
     'error.retry': 'Tentar novamente',
+    'notFound.title': 'Página não encontrada',
+    'notFound.description': 'O endereço solicitado não existe ou foi movido.',
+    'notFound.backHome': 'Voltar para o início',
 
     // Condições atuais (swell — ConditionCards)
     'card.section.aria': 'Condições atuais do mar',
@@ -198,6 +201,9 @@ export const common: Dict = {
     // Acciones globales
     'scroll.top': 'Volver arriba',
     'error.retry': 'Intentar de nuevo',
+    'notFound.title': 'Página no encontrada',
+    'notFound.description': 'La dirección solicitada no existe o fue movida.',
+    'notFound.backHome': 'Volver al inicio',
 
     // Condiciones actuales (swell — ConditionCards)
     'card.section.aria': 'Condiciones actuales del mar',
