@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { NoticiasRegionaisService } from './noticias-regionais.service';
+import { ZodValidationPipe, slugQuery } from '../../common/validation/zod-validation.pipe';
 
 @Controller('v1/noticias-regionais')
 export class NoticiasRegionaisController {
@@ -11,7 +12,9 @@ export class NoticiasRegionaisController {
   }
 
   @Get('news')
-  getNews(@Query('category') category?: string) {
+  getNews(
+    @Query('category', new ZodValidationPipe(slugQuery('category'))) category?: string,
+  ) {
     return this.service.getNewsByCategory(category ?? 'todas');
   }
 

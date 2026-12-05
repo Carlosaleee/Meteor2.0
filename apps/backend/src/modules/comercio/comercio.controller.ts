@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ComercioService } from './comercio.service';
+import { ZodValidationPipe, slugQuery } from '../../common/validation/zod-validation.pipe';
 
 @Controller('v1/comercio')
 export class ComercioController {
@@ -11,7 +12,9 @@ export class ComercioController {
   }
 
   @Get('commerce')
-  async getCommerce(@Query('sector') sector?: string) {
+  async getCommerce(
+    @Query('sector', new ZodValidationPipe(slugQuery('sector'))) sector?: string,
+  ) {
     if (sector) {
       return this.comercioService.getCommerceBySector(sector);
     }

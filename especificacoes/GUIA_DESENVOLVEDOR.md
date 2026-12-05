@@ -114,6 +114,54 @@ Use o **noreply da conta** (`<id>+<login>@users.noreply.github.com`): a associac
 - Respostas incluem headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`
 - Ao exceder: HTTP **429** com header `Retry-After`
 
+## Seguranca (auditoria 05/12/2026)
+
+Checklist de medidas ativas no codigo + procedimentos obrigatorios antes de deploy.
+
+### Medidas no codigo
+
+| Area | Medida | Onde |
+|------|--------|------|
+| Dependencias | `pnpm audit --prod` **0 critical / 0 high**; overrides de `multer`, `body-parser`, `qs`, `ws`, `postcss`, `source-map-js` no `pnpm-workspace.yaml` | `pnpm-workspace.yaml` |
+| Dependencias | `next@>=15.5.29` (fecha RCE critica GHSA-7qx7 via image optimization), `express@>=5.3.0` | lockfile |
+| Auth cron | `CRON_SECRET` **so via header** (`x-cron-secret` / `Authorization: Bearer`) — `?secret=` em query foi **removido** (vaza em logs/Referer); comparacao **constant-time** com `timingSafeEqual` | `common/refresh/cron.controller.ts` |
+| CORS | allowlist explicita = `FRONTEND_ORIGIN` (lista por virgula) + `localhost:3000/3001` **so em dev**; regex generica de `*.vercel.app` **removida**; **sem `credentials`** (app nao usa cookies) | `api/index.ts`, `src/main.ts` |
+| CSP backend | helmet com `Content-Security-Policy` (`default-src 'none'`, `frame-ancestors 'none'`) — era `contentSecurityPolicy: false` | `api/index.ts`, `src/main.ts` |
+| CSP frontend | `Content-Security-Policy` completa + `X-Frame-Options` + `HSTS` + `Referrer-Policy` + `Permissions-Policy` via `headers()` (funciona na Vercel **e** na Hostinger) | `apps/frontend/next.config.ts` |
+| Validacao | `ZodValidationPipe` em **todo query param** (`locationId`, `cityId`, `category`, `sector`, `scope`) — limita a 64 chars e conjunto slug `[a-zA-Z0-9-]` | `common/validation/zod-validation.pipe.ts` |
+| Body | chat Iron ja validado por Zod (`message` 1-500, `history` max 20 turnos) | `modules/iron/iron.controller.ts` |
+| Erros | resposta generica sem stack (`Unexpected error`); envelope `{ success, data, error }` | `common/http/http-exception.filter.ts` |
+| Segredos | `.env` gitignorado; historico git sem chaves; `CRON_SECRET` rotacionado (05/11) | `.gitignore` |
+
+### CI de seguranca
+
+- Job **`security-audit`**: `pnpm audit --prod --audit-level high` — falha o CI em vuln high/critical de producao
+- Job **`dependency-review`** (PRs): `actions/dependency-review-action` com `fail-on-severity: high`
+- Ambos em `.github/workflows/ci.yml`; `build` depende do `security-audit`
+
+### Checklist pre-deploy (Hostinger + Vercel)
+
+1. `pnpm verify` verde (lint + 368 testes + build)
+2. `pnpm audit --prod --audit-level high` → exit 0
+3. `.env` **fora** da webroot (nao em `public_html`/`www`); se ficar dentro, bloquear no servidor:
+   ```apache
+   # .htaccess (Apache/Hostinger)
+   <FilesMatch "^\.env">
+     Require all denied
+   </FilesMatch>
+   ```
+4. Runtime de producao com `pnpm install --prod --frozen-lockfile` (devDeps fora do ar)
+5. HTTPS ativo no painel (o `Strict-Transport-Security` so vale com TLS)
+6. `trust proxy` — Vercel tem 1 hop; na Hostinger atras de proxy reverso, ajustar para o numero real de hops (o rate limit por IP depende disso)
+7. Confirmar envs do backend: `FRONTEND_ORIGIN` com o dominio **exato** do frontend (CORS e allowlist fechada), `CRON_SECRET` setado, `NODE_ENV=production`
+
+### Nao fazer
+
+- Commitar `.env` ou segredos no repo (o scan do historico esta limpo — mantenha assim)
+- Reabilitar `?secret=` no cron ou `credentials: true` no CORS sem necessidade real
+- Baixar `next`/`express` para versoes antigas (as CVEs voltam)
+- Subir para a Hostinger sem rodar o checklist acima
+
 ## Estrutura do Projeto
 
 ```
@@ -407,7 +455,7 @@ const CommerceMap = dynamic(() => import('./CommerceMap').then(mod => mod.Commer
 1. Verificar se `@nestjs/schedule` esta instalado: `npm ls @nestjs/schedule`
 2. Verificar se `ScheduleModule.forRoot()` esta no `app.module.ts`
 3. Verificar se `RefreshModule` esta no `app.module.ts`
-4. Testar manualmente: `curl -X POST http://localhost:3001/v1/cron/refresh -H "x-cron-secret: SEU_CRON_SECRET"` (ou `-H "Authorization: Bearer SEU_CRON_SECRET"`; no GET aceita tambem `?secret=SEU_CRON_SECRET`)
+4. Testar manualmente: `curl -X POST http://localhost:3001/v1/cron/refresh -H "x-cron-secret: SEU_CRON_SECRET"` (ou `-H "Authorization: Bearer SEU_CRON_SECRET"` — **somente headers**; `?secret=` em query foi removido na auditoria 05/12 por vazar em logs/Referer)
 5. Sem `CRON_SECRET` no `.env` (ou com valor errado) o endpoint responde **401 Unauthorized** — nao existe mais default
 6. Verificar status: `curl http://localhost:3001/v1/cron/status`
 

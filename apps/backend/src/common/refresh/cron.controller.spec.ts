@@ -85,9 +85,11 @@ describe('CronController', () => {
       expect(mockRefreshService.refreshAll).toHaveBeenCalled();
     });
 
-    it('should accept valid secret via query param', async () => {
-      const result = await controller.refreshFromCron(undefined, undefined, 'test-secret') as { success: boolean };
-      expect(result.success).toBe(true);
+    it('should REJECT secret passed via query param (removido por seguranca 05/12)', async () => {
+      // ?secret= vaza em logs/Referer — o 3o parametro agora e `scope`, e sem
+      // secret valido nos headers a chamada deve ser negada.
+      await expect(controller.refreshFromCron(undefined, undefined, 'test-secret')).rejects.toThrow(UnauthorizedException);
+      expect(mockRefreshService.refreshAll).not.toHaveBeenCalled();
     });
 
     it('should REJECT x-vercel-cron header without real secret (spoofable)', async () => {
