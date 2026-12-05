@@ -852,8 +852,9 @@ Refresh manual/agendado via **GET** — a Vercel so dispara crons com GET (`POST
 |-------|------|-----------|
 | Authorization | `Authorization: Bearer <CRON_SECRET>` | GET + POST |
 | Header | `x-cron-secret: <CRON_SECRET>` | GET + POST |
-| Query | `?secret=<CRON_SECRET>` | **apenas GET** |
 
+> **`?secret=` em query foi REMOVIDO (05/12, auditoria de seguranca)** — query string vaza em logs de acesso, historico de navegador e cabecalho `Referer`. Use apenas header.
+>
 > **`x-vercel-cron: 1` NAO autoriza.** O header era aceito no passado mas e spoofavel por qualquer cliente, entao foi removido — apenas o `CRON_SECRET` real e aceito. A Vercel envia `Authorization: Bearer <CRON_SECRET>` automaticamente nos crons (basta configurar a env var `CRON_SECRET` no dashboard).
 
 **Query Parameters:**

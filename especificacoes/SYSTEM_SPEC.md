@@ -181,7 +181,7 @@ Ordem das secoes (reestruturada em 11/11/2026 — cada secao tem CTA no header a
   - `GET /v1/cron/status` — Retorna ultimo refresh (`lastRefresh`, `lastNewsRefresh`) e status
   - `POST /v1/cron/refresh` — Forca refresh completo manual; aceita `scope=news` para o refresh leve
   - `GET /v1/cron/refresh` — Mesmo refresh via GET (a Vercel so dispara crons com GET); aceita `scope=news`
-- **Autenticacao dos endpoints de refresh (ambos os verbos):** exige o `CRON_SECRET` **real** (sem default). Aceito por `Authorization: Bearer <secret>` (mecanismo nativo dos crons da Vercel), header `x-cron-secret` ou `?secret=<secret>` (GET). Sem `CRON_SECRET` configurado ou com valor errado → **401 Unauthorized**
+- **Autenticacao dos endpoints de refresh (ambos os verbos):** exige o `CRON_SECRET` **real** (sem default). Aceito **apenas por header**: `Authorization: Bearer <secret>` (mecanismo nativo dos crons da Vercel) ou `x-cron-secret: <secret>` — `?secret=` em query foi **removido** (05/12, auditoria: vaza em logs/Referer); comparacao constant-time (`timingSafeEqual`). Sem `CRON_SECRET` configurado ou com valor errado → **401 Unauthorized**
   - **Removido:** bypass pelo header `x-vercel-cron: 1` (spoofavel por qualquer cliente) e o default `meteor-refresh-secret`
 - **Crons da Vercel** (`apps/backend/vercel.json`): **unico** `0 3 * * *` (03:00 UTC — limite do plano Hobby: 1 cron/dia) → refresh completo; refresh leve via `?scope=news` so em uso local/manual
 - **RAG:** apos `refreshAll()` e `refreshNews()`, o service dispara a reconstrucao do indice de dados do RAG (secao 4.10) com single-flight `rag:rebuild`
@@ -281,7 +281,7 @@ Requisicao > API Externa OK? --SIM--> Salva no JSON + Retorna dados reais
 **Automacao de refresh:**
 - Startup: todos os dados sao atualizados ao iniciar o backend (**pulado em serverless** — `process.env.VERCEL`)
 - Cron: a cada 6 horas (dados pesados) + a cada 1 hora (rankings WSL + noticias + regionais) via @nestjs/schedule (handlers `@Cron` **pulados em `VERCEL`** — o agendamento real vem do cron `0 3 * * *` do `vercel.json`)
-- Manual: `GET/POST /v1/cron/refresh` autenticado com `CRON_SECRET` (`Authorization: Bearer`, header `x-cron-secret` ou `?secret=` no GET)
+- Manual: `GET/POST /v1/cron/refresh` autenticado com `CRON_SECRET` (`Authorization: Bearer` ou header `x-cron-secret` — `?secret=` removido em 05/12)
 
 ---
 
@@ -350,7 +350,7 @@ Requisicao > API Externa OK? --SIM--> Salva no JSON + Retorna dados reais
 | noticias-regionais.repository.spec.ts | 15 | ✅ (RSS com mock + proveniencia live/estimated das rotas ARTESP) |
 | wsl.repository.spec.ts | 16 | ✅ (fixture WSL real + `eliminated` + sponsor + noticias via RSS pt-BR + merge LATAM/Google News com dedup) |
 | artsp-waze.repository.spec.ts | 18 | ✅ (parser painel Waze + API oficial opcional + cache + robustez multi-estrategia/snapshot — Backlog P2 #4) |
-| cron.controller.spec.ts | 10 | ✅ (auth Bearer/`x-cron-secret`/`?secret=`, 401, scope) |
+| cron.controller.spec.ts | 10 | ✅ (auth Bearer/`x-cron-secret`, rejeicao de `?secret=`, 401, scope) |
 | gemini-chat.repository.spec.ts | 10 | ✅ (persona, turns user/model, contexto 1o turno) |
 | iron.service.spec.ts | 9 | ✅ (inclui RAG no contexto; provider GeminiContextBuilder mockado) |
 | rag.service.spec.ts | 12 | ✅ (retrieval hibrido topK=3, cache LRU hit/expiracao) |
@@ -771,7 +771,7 @@ Configurado em: `apps/frontend/.env.production`
 | Variável | Valor | Descrição |
 |----------|-------|-----------|
 | `FRONTEND_ORIGIN` | `https://meteor2-0-frontend.vercel.app` | CORS origin |
-| `CRON_SECRET` | *(secreto — sem default; obrigatorio para `GET/POST /v1/cron/refresh`; ausente/errado → 401)* | Auth dos endpoints de cron (aceita `Authorization: Bearer`, `x-cron-secret` ou `?secret=` no GET) |
+| `CRON_SECRET` | *(secreto — sem default; obrigatorio para `GET/POST /v1/cron/refresh`; ausente/errado → 401)* | Auth dos endpoints de cron (apenas `Authorization: Bearer` ou `x-cron-secret`; `?secret=` removido) |
 | `GEMINI_API_KEY` | *(chave secreta — formato AQ... desde Set/2026)* | API Gemini para resumo IA, chat Iron e embeddings RAG |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Modelo Gemini (chat/resumo) |
 | `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-2` | Modelo de embeddings do RAG |

@@ -19,21 +19,35 @@ async function bootstrap(): Promise<NestApp> {
       abortOnError: false,
     });
 
-    instance.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+    instance.use(helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    }));
 
-    // Support comma-separated list of allowed origins + Vercel preview deployments
+    // CORS estrito (auditoria 05/12): allowlist explicita de origens.
+    // - Producao: apenas FRONTEND_ORIGIN (separada por virgula no dashboard).
+    // - Dev: localhost:3000/3001 tambem. A regex generica *-*.vercel.app foi
+    //   REMOVIDA (aceitava previews de projetos de terceiros) e `credentials`
+    //   saiu (o app nao usa cookies — frontend fala via proxy same-origin /api).
     const rawOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:3000";
     const allowedOrigins = rawOrigin.split(",").map((o) => o.trim()).filter(Boolean);
+    const isDev = process.env.NODE_ENV !== "production";
+    if (isDev) {
+      allowedOrigins.push("http://localhost:3000", "http://localhost:3001");
+    }
     const corsOrigin = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       if (!origin) return callback(null, true); // allow non-browser requests (cron, health)
-      const isAllowed =
-        allowedOrigins.includes(origin) ||
-        /^https:\/\/[\w-]+-[\w-]+\.vercel\.app$/.test(origin) || // Vercel preview URLs
-        origin === "http://localhost:3000" ||
-        origin === "http://localhost:3001";
+      const isAllowed = allowedOrigins.includes(origin);
       callback(isAllowed ? null : new Error(`CORS: origin not allowed — ${origin}`), isAllowed);
     };
-    instance.enableCors({ origin: corsOrigin, credentials: true });
+    instance.enableCors({ origin: corsOrigin });
 
     await instance.init();
     nestApp = instance;

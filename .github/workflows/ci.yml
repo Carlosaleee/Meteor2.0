@@ -83,10 +83,45 @@ jobs:
       - name: Check API docs parity
         run: node scripts/check-docs.mjs
 
+  security-audit:
+    # Auditoria de seguranca 05/12: falha o CI em vuln high/critical em
+    # dependencias de producao (dev-only nao bloqueia).
+    name: Security Audit (pnpm audit)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit production dependencies (fail on high/critical)
+        run: pnpm audit --prod --audit-level high
+
+  dependency-review:
+    # Revisa dependencias novas em PRs (pega CVE antes do merge).
+    name: Dependency Review (PRs)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [backend-test, frontend-test, lint, docs-check]
+    needs: [backend-test, frontend-test, lint, docs-check, security-audit]
 
     steps:
       - uses: actions/checkout@v7
